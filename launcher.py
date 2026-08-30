@@ -43,8 +43,11 @@ class LauncherState:
         versions = []
         if self.instances_dir.exists():
             for child in sorted(self.instances_dir.iterdir()):
-                if child.is_dir() and (child / "settings.json").exists():
-                    versions.append(child.name)
+                if child.is_dir():
+                    settings_path = child / "settings.json"
+                    jar_path = child / "game" / "minecraft.jar"
+                    if settings_path.exists() and jar_path.exists():
+                        versions.append(child.name)
         return versions
 
     def get_version_manifest(self):
@@ -187,7 +190,8 @@ class LauncherState:
         if not settings_path.exists():
             settings_path.write_text(json.dumps(default_settings, indent=2))
 
-        if version in self.get_installed_versions():
+        jar_path = target_dir / "game" / "minecraft.jar"
+        if jar_path.exists() and version in self.get_installed_versions():
             return {"ok": True, "version": version, "already_installed": True}
 
         result = self.download_version(version, progress_callback=progress_callback)

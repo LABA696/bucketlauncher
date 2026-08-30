@@ -88,6 +88,16 @@ class LauncherStateTests(unittest.TestCase):
             self.assertIn("launchermeta.mojang.com", result["manifest_url"])
             mocked.assert_called()
 
+    def test_partial_install_is_not_considered_installed(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            base = Path(tmp_dir)
+            state = LauncherState(base_dir=base)
+            version_dir = base / "instances" / "1.12.2"
+            version_dir.mkdir(parents=True)
+            (version_dir / "settings.json").write_text('{"version": "1.12.2"}')
+
+            self.assertNotIn("1.12.2", state.get_installed_versions())
+
 
 if __name__ == "__main__":
     unittest.main()
