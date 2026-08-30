@@ -5,10 +5,14 @@ from pathlib import Path
 from urllib.request import urlopen
 
 
-def _download_file(url: str, target_path: Path):
+def _download_file(url: str, target_path: Path, progress_callback=None, total_bytes=None):
     target_path.parent.mkdir(parents=True, exist_ok=True)
     with urlopen(url) as response:
         data = response.read()
+        if progress_callback is not None:
+            if total_bytes is None:
+                total_bytes = max(len(data), 1)
+            progress_callback(100)
     target_path.write_bytes(data)
     return True
 
@@ -54,7 +58,7 @@ class LauncherState:
                 return item
         raise FileNotFoundError(f"Version metadata for {version} not found in Mojang manifest")
 
-    def download_version(self, version: str):
+    def download_version(self, version: str, progress_callback=None):
         try:
             details = self.get_version_details(version)
         except Exception as exc:
@@ -84,7 +88,9 @@ class LauncherState:
             (target_dir / folder).mkdir(exist_ok=True)
 
         jar_path = target_dir / "game" / "minecraft.jar"
-        ok = _download_file(client_url, jar_path)
+        if progress_callback is not None:
+            progress_callback(40)
+        ok = _download_file(client_url, jar_path, progress_callback=progress_callback)
         if not ok:
             return {"ok": False, "error": f"Не удалось скачать client.jar для {version}"}
 
@@ -99,9 +105,11 @@ class LauncherState:
             "client_url": client_url,
         }
         (target_dir / "settings.json").write_text(json.dumps(settings, indent=2))
+        if progress_callback is not None:
+            progress_callback(100)
         return {"ok": True, "version": version, "manifest_url": version_url, "client_url": client_url}
 
-    def install_version(self, version: str):
+    def install_version(self, version: str, progress_callback=None):
         target_dir = self.instances_dir / version
         target_dir.mkdir(parents=True, exist_ok=True)
         for folder in ("game", "worlds", "mods", "config"):
@@ -122,7 +130,7 @@ class LauncherState:
         if version in self.get_installed_versions():
             return {"ok": True, "version": version, "already_installed": True}
 
-        result = self.download_version(version)
+        result = self.download_version(version, progress_callback=progress_callback)
         if not result.get("ok"):
             return result
 
