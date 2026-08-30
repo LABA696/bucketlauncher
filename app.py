@@ -1,6 +1,4 @@
-import json
 import os
-import subprocess
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -11,110 +9,103 @@ class BucketLauncherApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("BucketLauncher")
-        self.geometry("900x620")
-        self.minsize(800, 520)
+        self.geometry("920x640")
+        self.minsize(860, 540)
+        self.configure(bg="#111827")
 
         self.state = LauncherState(base_dir=os.path.expanduser("~/.bucketlauncher"))
-        self.available_versions = self.state.AVAILABLE_VERSIONS
+        self.available_versions = self.state.fetch_available_versions()
 
         self.create_widgets()
         self.refresh_versions()
 
     def create_widgets(self):
-        self.configure(bg="#1a1a1a")
-
         self.header = tk.Label(
             self,
             text="BucketLauncher",
-            font=("Segoe UI", 18, "bold"),
-            fg="#f4f4f4",
-            bg="#1a1a1a",
+            font=("Segoe UI", 20, "bold"),
+            fg="#f9fafb",
+            bg="#111827",
         )
-        self.header.pack(pady=(18, 8))
+        self.header.pack(pady=(18, 12))
 
-        self.top_bar = ttk.Frame(self)
-        self.top_bar.pack(fill="x", padx=18, pady=(0, 10))
+        toolbar = tk.Frame(self, bg="#111827")
+        toolbar.pack(fill="x", padx=18, pady=(0, 12))
 
-        self.version_var = tk.StringVar(value=self.available_versions[0])
-        self.version_combo = ttk.Combobox(
-            self.top_bar,
+        self.version_var = tk.StringVar(value=self.available_versions[0] if self.available_versions else "")
+        self.version_dropdown = ttk.Combobox(
+            toolbar,
             textvariable=self.version_var,
             values=self.available_versions,
             state="readonly",
-            width=18,
+            width=20,
         )
-        self.version_combo.pack(side="left")
+        self.version_dropdown.pack(side="left")
 
-        self.install_btn = ttk.Button(self.top_bar, text="Установить", command=self.install_selected)
-        self.install_btn.pack(side="left", padx=(8, 0))
+        ttk.Button(toolbar, text="Установить", command=self.install_selected).pack(side="left", padx=(10, 0))
+        ttk.Button(toolbar, text="Отменить", command=self.cancel_selected).pack(side="left", padx=(8, 0))
+        ttk.Button(toolbar, text="Обновить", command=self.refresh_versions).pack(side="left", padx=(8, 0))
 
-        self.cancel_btn = ttk.Button(self.top_bar, text="Отменить", command=self.cancel_selected)
-        self.cancel_btn.pack(side="left", padx=(8, 0))
+        content = tk.Frame(self, bg="#111827")
+        content.pack(fill="both", expand=True, padx=18, pady=(0, 14))
 
-        self.refresh_btn = ttk.Button(self.top_bar, text="Обновить", command=self.refresh_versions)
-        self.refresh_btn.pack(side="left", padx=(8, 0))
-
-        self.main = ttk.Frame(self)
-        self.main.pack(fill="both", expand=True, padx=18, pady=(0, 18))
-
-        self.tree = ttk.Treeview(self.main, columns=("version", "status", "worlds", "prime"), show="headings")
+        self.tree = ttk.Treeview(
+            content,
+            columns=("version", "status", "worlds", "prime"),
+            show="headings",
+            height=15,
+        )
         self.tree.heading("version", text="Версия")
         self.tree.heading("status", text="Статус")
         self.tree.heading("worlds", text="Миры")
         self.tree.heading("prime", text="NVIDIA PRIME")
-        self.tree.column("version", width=160)
-        self.tree.column("status", width=180)
-        self.tree.column("worlds", width=140)
+        self.tree.column("version", width=180)
+        self.tree.column("status", width=150)
+        self.tree.column("worlds", width=120)
         self.tree.column("prime", width=140)
         self.tree.pack(fill="both", expand=True)
-
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
 
-        self.details = ttk.Frame(self.main)
-        self.details.pack(fill="x", pady=(10, 0))
+        detail_frame = tk.Frame(content, bg="#111827")
+        detail_frame.pack(fill="x", pady=(12, 0))
 
-        self.details_label = tk.Label(
-            self.details,
+        tk.Label(
+            detail_frame,
             text="Дополнительные параметры",
             font=("Segoe UI", 11, "bold"),
-            fg="#f4f4f4",
-            bg="#1a1a1a",
-        )
-        self.details_label.pack(anchor="w")
+            fg="#f9fafb",
+            bg="#111827",
+        ).pack(anchor="w")
 
         self.prime_var = tk.BooleanVar(value=False)
         self.prime_check = tk.Checkbutton(
-            self.details,
+            detail_frame,
             text="ИСПОЛЬЗОВАТЬ NVIDIA PRIME",
             variable=self.prime_var,
             command=self.apply_prime_setting,
-            bg="#1a1a1a",
-            fg="#f4f4f4",
-            selectcolor="#2f2f2f",
-            activebackground="#1a1a1a",
-            activeforeground="#f4f4f4",
+            bg="#111827",
+            fg="#f9fafb",
+            activebackground="#111827",
+            activeforeground="#f9fafb",
+            selectcolor="#1f2937",
         )
         self.prime_check.pack(anchor="w", pady=(6, 0))
 
-        self.bottom = ttk.Frame(self)
-        self.bottom.pack(fill="x", padx=18, pady=(0, 18))
+        footer = tk.Frame(self, bg="#111827")
+        footer.pack(fill="x", padx=18, pady=(0, 18))
 
-        self.run_btn = ttk.Button(self.bottom, text="Запустить Minecraft", command=self.run_selected)
-        self.run_btn.pack(side="left")
-
-        self.delete_btn = ttk.Button(self.bottom, text="Удалить версию", command=self.delete_selected)
-        self.delete_btn.pack(side="left", padx=(8, 0))
+        ttk.Button(footer, text="Запустить Minecraft", command=self.run_selected).pack(side="left")
+        ttk.Button(footer, text="Удалить версию", command=self.delete_selected).pack(side="left", padx=(10, 0))
 
         self.status_var = tk.StringVar(value="Готово")
-        self.status_bar = tk.Label(
-            self.bottom,
+        tk.Label(
+            footer,
             textvariable=self.status_var,
-            fg="#dfe8ff",
-            bg="#1a1a1a",
+            bg="#111827",
+            fg="#dbeafe",
             anchor="w",
             justify="left",
-        )
-        self.status_bar.pack(side="left", padx=(18, 0), fill="x", expand=True)
+        ).pack(side="left", padx=(18, 0), fill="x", expand=True)
 
     def refresh_versions(self):
         for row in self.tree.get_children():
@@ -124,7 +115,10 @@ class BucketLauncherApp(tk.Tk):
         for version in self.available_versions:
             if version in installed:
                 settings = self.state.get_settings(version)
-                worlds = len(list((self.state.instances_dir / version / "worlds").iterdir()))
+                worlds = 0
+                worlds_path = self.state.instances_dir / version / "worlds"
+                if worlds_path.exists():
+                    worlds = len([p for p in worlds_path.iterdir() if p.is_dir()])
                 self.tree.insert(
                     "",
                     "end",
@@ -142,11 +136,10 @@ class BucketLauncherApp(tk.Tk):
         item = self.tree.selection()
         if not item:
             return None
-        item_id = item[0]
-        version = item_id.replace("-missing", "")
+        version = item[0].replace("-missing", "")
         return version if version in self.available_versions else None
 
-    def on_select(self, event):
+    def on_select(self, _event):
         version = self._selected_version()
         if version is None:
             self.prime_var.set(False)
@@ -162,19 +155,29 @@ class BucketLauncherApp(tk.Tk):
 
     def install_selected(self):
         version = self.version_var.get()
+        if not version:
+            self.status_var.set("Выберите версию для установки")
+            return
         if version in self.state.get_installed_versions():
             self.status_var.set(f"Версия {version} уже установлена")
             return
 
-        self.status_var.set(f"Установка {version}...")
-        self.state.install_version(version)
-        self.status_var.set(f"Версия {version} установлена в изолированную папку")
+        self.status_var.set(f"Скачивание {version} из Mojang...")
+        result = self.state.install_version(version)
+        if result.get("ok"):
+            self.status_var.set(f"Версия {version} установлена")
+        else:
+            self.status_var.set(result.get("error", f"Не удалось установить {version}"))
+            messagebox.showerror("Ошибка установки", result.get("error", "Unknown error"))
         self.refresh_versions()
 
     def cancel_selected(self):
         version = self.version_var.get()
+        if not version:
+            self.status_var.set("Выберите версию")
+            return
         if version in self.state.get_installed_versions():
-            self.status_var.set("Нельзя отменить уже установленную версию. Используйте Удалить версию.")
+            self.status_var.set("Эту версию можно только удалить. Установка уже завершена.")
             return
         self.state.cancel_install_version(version)
         self.status_var.set(f"Подготовка для {version} отменена")
@@ -201,7 +204,7 @@ class BucketLauncherApp(tk.Tk):
 
         result = self.state.run_version(version)
         if result["ok"]:
-            self.status_var.set(f"Minecraft {version} запускается: {' '.join(result['command'])}")
+            self.status_var.set(f"Minecraft {version} запускается через {' '.join(result['command'])}")
         else:
             self.status_var.set(result["error"])
             messagebox.showwarning("Запуск невозможен", result["error"])

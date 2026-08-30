@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from launcher import LauncherState
 
@@ -45,6 +46,47 @@ class LauncherStateTests(unittest.TestCase):
 
             self.assertNotIn("1.16.5", state.get_installed_versions())
             self.assertFalse((base / "instances" / "1.16.5").exists())
+
+    def test_download_version_uses_mojang_manifest_urls(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            base = Path(tmp_dir)
+            state = LauncherState(base_dir=base)
+
+            manifest = {
+                "versions": [
+                    {"id": "1.20.4", "url": "https://launchermeta.mojang.com/v1/packages/abc/1.20.4.json"}
+                ]
+            }
+            version_json = {
+                "downloads": {
+                    "client": {
+                        "url": "https://launcher.mojang.com/v1/objects/abc/client.jar",
+                        "sha1": "abc",
+                        "size": 10,
+                    }
+                }
+            }
+
+            class FakeResponse:
+                def __init__(self, payload):
+                    self.payload = json.dumps(payload).encode("utf-8")
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return False
+
+                def read(self):
+                    return self.payload
+
+            with patch("launcher.urlopen", side_effect=[FakeResponse(manifest), FakeResponse(version_json)]) as mocked:
+                with patch("launcher._download_file", return_value=True):
+                    result = state.download_version("1.20.4")
+
+            self.assertTrue(result["ok"])
+            self.assertIn("launchermeta.mojang.com", result["manifest_url"])
+            mocked.assert_called()
 
 
 if __name__ == "__main__":
